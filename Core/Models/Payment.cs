@@ -1,14 +1,19 @@
-﻿namespace RescueRide.Core.Models
+﻿using MongoDB.Bson.Serialization.Attributes;
+using MongoDB.Bson;
+
+namespace RescueRide.Core.Models
 {
     public class Payment
     {
-        public int PaymentId { get; set; }
-        public int ServiceId { get; set; }
-        public string PaymentMethod { get; set; } // Credit Card, Wallet, Cash
+        [BsonId]
+        [BsonRepresentation(BsonType.ObjectId)]
+        public string PaymentId { get; set; }
+        public string ServiceId { get; set; }
+        public string PaymentMethod { get; set; }
         public string TransactionId { get; set; }
-        public decimal Amount { get; set; }
-        public DateTime PaymentDate { get; set; }
-        public string Status { get; set; } // Success, Failed
+        public decimal? Amount { get; set; }
+        public DateTime PaymentDate { get; set; } = DateTime.UtcNow;
+        public string Status { get; set; }
     }
 
 }

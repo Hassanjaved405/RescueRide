@@ -1,20 +1,18 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using MongoDB.Driver;
 using MongoDB.Bson;
-using RescueRide.Application.Services;
 using RescueRide.Core.Models;
-using RescueRide.Infrastructure.Data;
+using RescueRide.Application.Contracts.Repositories;
+using RescueRide.Infrastructure.Data.MongoDb;
 
 namespace RescueRide.Infrastructure.Repositories
 {
     public class UserRepository : IUserRepository
     {
-        private readonly AppDbContext _context;
         private readonly IMongoCollection<User> _usersCollection;
 
-        public UserRepository(AppDbContext context, MongoDbService mongoDbService)
+        public UserRepository(MongoDbService mongoDbService)
         {
-            _context = context;
             _usersCollection = mongoDbService.GetCollection<User>("Users");
         }
 
@@ -27,9 +25,9 @@ namespace RescueRide.Infrastructure.Repositories
             await _usersCollection.InsertOneAsync(user);
         }
 
-        public async Task<User> GetUserByIdAsync(int userId)
+        public async Task<User> GetUserByIdAsync(string userId)
         {
-            return await _context.Users.FindAsync(userId);
+            return await _usersCollection.Find(user => user.Id == userId).FirstOrDefaultAsync();
         }
 
         public async Task<User> GetUserByEmailAsync(string email)
@@ -42,11 +40,15 @@ namespace RescueRide.Infrastructure.Repositories
             return await _usersCollection.Find(u => u.Name == username).FirstOrDefaultAsync();
         }
 
+        public async Task<User> GetUserByPhoneAsync(string phoneNo)
+        {
+            return await _usersCollection.Find(u => u.Phone == phoneNo).FirstOrDefaultAsync();
+        }
+
         public async Task<bool> ValidateUserAsync(string username, string password)
         {
-            var user = await GetUserByEmailAsync(username);
-            return user != null && user.PasswordHash == password;
+            var user = await GetUserByUsernameAsync(username);
+            return user != null/*&& user.PasswordHash == password*/;
         }
     }
-
 }

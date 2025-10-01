@@ -16,7 +16,7 @@ namespace RescueRide.Infrastructure.Data
         public DbSet<Payment> Payments { get; set; }
         public DbSet<LocationHistory> LocationHistories { get; set; }
         public DbSet<GuestUser> GuestUser { get; set; }
-        public DbSet<Drivers> Drivers { get; set; }
+        public DbSet<Driver> Drivers { get; set; }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -28,7 +28,6 @@ namespace RescueRide.Infrastructure.Data
                 entity.HasKey(u => u.Id);
                 entity.Property(u => u.Name).IsRequired().HasMaxLength(100);
                 entity.Property(u => u.Email).IsRequired().HasMaxLength(100);
-                entity.Property(u => u.Role).IsRequired();
             });
 
             // Vehicle configuration
@@ -75,14 +74,14 @@ namespace RescueRide.Infrastructure.Data
             });
 
             // ServiceProvider configuration
-            modelBuilder.Entity<Drivers>(entity =>
+            modelBuilder.Entity<Driver>(entity =>
             {
                 entity.HasKey(sp => sp.Id);
                 entity.Property(sp => sp.Name).IsRequired().HasMaxLength(100);
-                entity.Property(sp => sp.PhoneNumber).IsRequired().HasMaxLength(20);
-                entity.Property(sp => sp.Latitude).IsRequired();
-                entity.Property(sp => sp.Longitude).IsRequired();
-                entity.Property(sp => sp.IsAvailable);
+                entity.Property(sp => sp.Email).IsRequired().HasMaxLength(20);
+                entity.Property(sp => sp.LicenseExpiry).IsRequired();
+                entity.Property(sp => sp.LicenseNumber).IsRequired();
+                entity.Property(sp => sp.VehicleNumber);
             });
         }
     }

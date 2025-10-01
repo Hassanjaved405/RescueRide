@@ -1,4 +1,5 @@
-﻿using RescueRide.Application.DTOs.GuestDTOs;
+﻿using RescueRide.Application.Contracts.Repositories;
+using RescueRide.Application.DTOs.GuestDTOs;
 using RescueRide.Core.Models;
 using RescueRide.Infrastructure.Data;
 

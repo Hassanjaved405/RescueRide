@@ -1,43 +1,46 @@
-﻿using FirebaseAdmin.Auth;
+﻿using RescueRide.Application.Contracts.Repositories;
+using RescueRide.Application.Contracts.Services;
+using RescueRide.Core.Models;
+using System.Collections.Concurrent;
 
 namespace RescueRide.Application.Services
 {
     public class OtpService : IOtpService
     {
-        private readonly Dictionary<string, string> _otpStore = new();
-        private readonly TimeSpan _otpExpiry = TimeSpan.FromMinutes(5);
+        private readonly IOtpRepository _otpRepository;
+        private static readonly ConcurrentDictionary<string, (string Otp, DateTime Expiry)> _otpCache = new();
 
-        public async Task<string> SendOtp(string phoneNumber)
+        public OtpService(IOtpRepository otpRepository)
         {
-            try
-            {
-                var sessionInfo = await FirebaseAuth.DefaultInstance.CreateSessionCookieAsync(phoneNumber, new SessionCookieOptions
-                {
-                    ExpiresIn = TimeSpan.FromMinutes(10)
-                });
-
-                Console.WriteLine($"OTP sent to {phoneNumber}");
-                return sessionInfo;
-            }
-            catch (Exception ex)
-            {
-                Console.WriteLine($"Error sending OTP: {ex.Message}");
-                return null;
-            }
+            _otpRepository = otpRepository;
         }
 
-        public async Task<bool> ValidateOtp(string idToken)
+        public async Task<string> GenerateOtp(string phoneNumber)
         {
-            try
+            var otp = new Random().Next(100000, 999999).ToString();
+            await _otpRepository.DeleteOtpByPhoneNoAsync(phoneNumber);
+            var otpRecord = new OtpRecord
             {
-                var decodedToken = await FirebaseAuth.DefaultInstance.VerifyIdTokenAsync(idToken);
-                return decodedToken != null && decodedToken.Claims.ContainsKey("phone_number");
-            }
-            catch (Exception ex)
+                PhoneNumber = phoneNumber,
+                Otp = otp,
+                Expiry = DateTime.UtcNow.AddMinutes(5)
+            };
+
+            await _otpRepository.AddOtpAsync(otpRecord);
+            return otp;
+        }
+
+        public async Task<bool> VerifyOtp(string phoneNumber, string otp)
+        {
+            var otpRecord = await _otpRepository.GetOtpByPhoneNoAsync(phoneNumber);
+
+            if (otpRecord != null && otpRecord.Otp == otp && otpRecord.Expiry > DateTime.UtcNow)
             {
-                Console.WriteLine($"OTP validation failed: {ex.Message}");
-                return false;
+                await _otpRepository.DeleteOtpByPhoneNoAsync(phoneNumber);
+                return true;
             }
+
+            return false;
         }
     }
 

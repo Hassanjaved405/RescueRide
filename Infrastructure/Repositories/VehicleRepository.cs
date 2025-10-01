@@ -2,43 +2,42 @@
 using System;
 using RescueRide.Core.Models;
 using RescueRide.Infrastructure.Data;
+using RescueRide.Application.Contracts.Repositories;
+using MongoDB.Driver;
+using RescueRide.Infrastructure.Data.MongoDb;
 
 namespace RescueRide.Infrastructure.Repositories
 {
     public class VehicleRepository : IVehicleRepository
     {
-        private readonly AppDbContext _context;
+        private readonly IMongoCollection<Vehicle> _vehicleCollection;
 
-        public VehicleRepository(AppDbContext context)
+        public VehicleRepository(MongoDbService mongoDbService)
         {
-            _context = context;
+            _vehicleCollection = mongoDbService.GetCollection<Vehicle>("Vehicles");
         }
 
         public async Task AddVehicleAsync(Vehicle vehicle)
         {
-            await _context.Vehicles.AddAsync(vehicle);
-            await _context.SaveChangesAsync();
+            await _vehicleCollection.InsertOneAsync(vehicle);
         }
 
         public async Task<List<Vehicle>> GetVehiclesByUserIdAsync(string userId)
         {
-            return await _context.Vehicles.Where(v => v.UserId == userId).ToListAsync();
+            var filter = Builders<Vehicle>.Filter.Eq(v => v.UserId, userId);
+            return await _vehicleCollection.Find(filter).ToListAsync();
         }
 
         public async Task UpdateVehicleAsync(Vehicle vehicle)
         {
-            _context.Vehicles.Update(vehicle);
-            await _context.SaveChangesAsync();
+            var filter = Builders<Vehicle>.Filter.Eq(v => v.VehicleId, vehicle.VehicleId);
+            await _vehicleCollection.ReplaceOneAsync(filter, vehicle);
         }
 
-        public async Task DeleteVehicleAsync(int vehicleId)
+        public async Task DeleteVehicleAsync(string vehicleId)
         {
-            var vehicle = await _context.Vehicles.FindAsync(vehicleId);
-            if (vehicle != null)
-            {
-                _context.Vehicles.Remove(vehicle);
-                await _context.SaveChangesAsync();
-            }
+            var filter = Builders<Vehicle>.Filter.Eq(v => v.VehicleId, vehicleId);
+            await _vehicleCollection.DeleteOneAsync(filter);
         }
     }
 }

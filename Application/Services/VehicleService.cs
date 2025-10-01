@@ -1,5 +1,6 @@
-﻿using RescueRide.Core.Models;
-using RescueRide.Infrastructure.Repositories;
+﻿using RescueRide.Application.Contracts.Repositories;
+using RescueRide.Application.Contracts.Services;
+using RescueRide.Core.Models;
 
 namespace RescueRide.Application.Services
 {
@@ -27,7 +28,7 @@ namespace RescueRide.Application.Services
             await _vehicleRepository.UpdateVehicleAsync(vehicle);
         }
 
-        public async Task DeleteVehicleAsync(int vehicleId)
+        public async Task DeleteVehicleAsync(string vehicleId)
         {
             await _vehicleRepository.DeleteVehicleAsync(vehicleId);
         }

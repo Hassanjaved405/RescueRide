@@ -1,8 +1,13 @@
-﻿namespace RescueRide.Core.Models
+﻿using MongoDB.Bson.Serialization.Attributes;
+using MongoDB.Bson;
+
+namespace RescueRide.Core.Models
 {
     public class Vehicle
     {
-        public int VehicleId { get; set; }
+        [BsonId]
+        [BsonRepresentation(BsonType.ObjectId)]
+        public string VehicleId { get; set; }
         public string UserId { get; set; }
         public string VehicleType { get; set; }
         public string LicensePlate { get; set; }

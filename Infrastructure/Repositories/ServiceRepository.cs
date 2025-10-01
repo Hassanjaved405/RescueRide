@@ -2,54 +2,57 @@
 using System;
 using RescueRide.Core.Models;
 using RescueRide.Infrastructure.Data;
+using RescueRide.Application.Contracts.Repositories;
+using MongoDB.Bson;
+using MongoDB.Driver;
+using RescueRide.Infrastructure.Data.MongoDb;
 
 namespace RescueRide.Infrastructure.Repositories
 {
     public class ServiceRepository : IServiceRepository
     {
-        private readonly AppDbContext _context;
+        private readonly IMongoCollection<Service> _servicesCollection;
 
-        public ServiceRepository(AppDbContext context)
+        public ServiceRepository(MongoDbService mongoDbService)
         {
-            _context = context;
+            _servicesCollection = mongoDbService.GetCollection<Service>("Services");
         }
 
-        public async Task<int> AddServiceAsync(Service service)
+        public async Task<string> AddServiceAsync(Service service)
         {
-            _context.Services.Add(service);
-            await _context.SaveChangesAsync();
+            if (string.IsNullOrEmpty(service.ServiceId) || !ObjectId.TryParse(service.ServiceId, out _))
+            {
+                service.ServiceId = ObjectId.GenerateNewId().ToString();
+            }
+
+            await _servicesCollection.InsertOneAsync(service);
             return service.ServiceId;
         }
 
-        public async Task<Service> GetServiceByIdAsync(int serviceId)
+        public async Task<Service> GetServiceByIdAsync(string serviceId)
         {
-            return await _context.Services.FindAsync(serviceId);
+            var filter = Builders<Service>.Filter.Eq(s => s.ServiceId, serviceId.ToString());
+            return await _servicesCollection.Find(filter).FirstOrDefaultAsync();
         }
 
         public async Task<List<Service>> GetServicesByUserIdAsync(string userId)
         {
-            return await _context.Services.Where(s => s.CustomerId == userId).ToListAsync();
+            var filter = Builders<Service>.Filter.Eq(s => s.CustomerId, userId);
+            return await _servicesCollection.Find(filter).ToListAsync();
         }
 
-        public async Task UpdateServiceStatusAsync(int serviceId, string status)
+        public async Task UpdateServiceStatusAsync(string serviceId, string status)
         {
-            var service = await _context.Services.FindAsync(serviceId);
-            if (service != null)
-            {
-                service.Status = status;
-                await _context.SaveChangesAsync();
-            }
+            var filter = Builders<Service>.Filter.Eq(s => s.ServiceId, serviceId.ToString());
+            var update = Builders<Service>.Update.Set(s => s.Status, status);
+
+            await _servicesCollection.UpdateOneAsync(filter, update);
         }
 
-        public async Task CancelServiceAsync(int serviceId)
+        public async Task CancelServiceAsync(string serviceId)
         {
-            var service = await _context.Services.FindAsync(serviceId);
-            if (service != null)
-            {
-                _context.Services.Remove(service);
-                await _context.SaveChangesAsync();
-            }
+            var filter = Builders<Service>.Filter.Eq(s => s.ServiceId, serviceId.ToString());
+            await _servicesCollection.DeleteOneAsync(filter);
         }
     }
-
 }

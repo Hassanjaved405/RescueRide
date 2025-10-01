@@ -1,12 +1,6 @@
-﻿using System.Text;
-using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Mvc;
-using MongoDB.Bson.Serialization.Attributes;
-using MongoDB.Bson;
-using MongoDB.Driver;
-using Newtonsoft.Json;
-using RabbitMQ.Client;
-using RescueRide.Application.Services;
+﻿using Microsoft.AspNetCore.Mvc;
+using RescueRide.Application.Contracts.Services;
+using RescueRide.Core.Models;
 
 namespace RescueRide.API.Controllers
 {
@@ -14,57 +8,29 @@ namespace RescueRide.API.Controllers
     [ApiController]
     public class LocationController : ControllerBase
     {
-        private readonly IConfiguration _configuration;
-        private readonly MongoDbService _mongoDbService;
+        private readonly ILocationService _locationService;
 
-        public LocationController(IConfiguration configuration, MongoDbService mongoDbService)
+        public LocationController(ILocationService locationService)
         {
-            _configuration = configuration;
-            _mongoDbService = mongoDbService;
+            _locationService = locationService;
         }
 
         [HttpGet]
-        public IActionResult GetAllLocations()
+        public async Task<IActionResult> GetAllLocations()
         {
-            var allLocations = _mongoDbService.GetCollection<DriverLocation>("DriverLocations").AsQueryable().ToList();
+            var allLocations = await _locationService.GetAllLocationsAsync();
             return Ok(allLocations);
         }
 
         [HttpPost]
         public async Task<IActionResult> PostLocation([FromBody] DriverLocation location)
         {
-            var configuration = new ConfigurationBuilder()
-            .SetBasePath(Directory.GetCurrentDirectory())
-            .AddJsonFile("appsettings.json", optional: false, reloadOnChange: true)
-            .Build();
-
-            var rabbitMqConfig = configuration.GetSection("RabbitMQ");
-            var factory = new ConnectionFactory()
+            if (location == null)
             {
-                HostName = rabbitMqConfig["HostName"],
-                Port = int.Parse(rabbitMqConfig["Port"]),
-                UserName = rabbitMqConfig["UserName"],
-                Password = rabbitMqConfig["Password"]
-            };
-            using (var connection = factory.CreateConnection())
-            using (var channel = connection.CreateModel())
-            {
-                channel.QueueDeclare(queue: _configuration["RabbitMQ:QueueName"],
-                                     durable: true,
-                                     exclusive: false,
-                                     autoDelete: false,
-                                     arguments: null);
-
-                var message = JsonConvert.SerializeObject(location);
-
-                await _mongoDbService.InsertDocumentAsync(location, "DriverLocations");
-                var body = Encoding.UTF8.GetBytes(message);
-
-                channel.BasicPublish(exchange: "",
-                                     routingKey: _configuration["RabbitMQ:QueueName"],
-                                     basicProperties: null,
-                                     body: body);
+                return BadRequest("Invalid location data.");
             }
+
+            await _locationService.InsertLocationAsync(location);
             return Ok("Document inserted and message published to RabbitMQ.");
         }
 
@@ -76,44 +42,14 @@ namespace RescueRide.API.Controllers
                 return BadRequest("Invalid location data.");
             }
 
-            try
+            var result = await _locationService.UpdateLocationAsync(location);
+            if (result.MatchedCount == 0)
             {
-                var collection = _mongoDbService.GetCollection<DriverLocation>("DriverLocations");
-
-                var filter = Builders<DriverLocation>.Filter.Eq(d => d.DriverId, location.DriverId);
-
-                var update = Builders<DriverLocation>.Update
-                    .Set(d => d.Latitude, location.Latitude)
-                    .Set(d => d.Longitude, location.Longitude)
-                    .Set(d => d.Timestamp, DateTime.UtcNow);
-
-                var updateResult = await collection.UpdateOneAsync(filter, update);
-
-                if (updateResult.MatchedCount == 0)
-                {
-                    return NotFound("Driver not found.");
-                }
-
-                return Ok("Location updated successfully.");
+                return NotFound("Driver not found.");
             }
-            catch (Exception ex)
-            {
-                return StatusCode(500, $"Internal server error: {ex.Message}");
-            }
+
+            return Ok("Location updated successfully.");
         }
-
-    }
-
-    public class DriverLocation
-    {
-        [BsonId]
-        [BsonRepresentation(BsonType.ObjectId)]
-        public string Id { get; set; }
-        public string DriverId { get; set; }
-        public double Latitude { get; set; }
-        public double Longitude { get; set; }
-        public DateTime Timestamp { get; set; }
-
     }
 }
 

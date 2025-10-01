@@ -1,11 +1,11 @@
 ﻿using Microsoft.AspNetCore.Mvc;
-using RescueRide.Application.Services;
+using RescueRide.Application.Contracts.Services;
 using RescueRide.Core.Models;
 
 namespace RescueRide.API.Controllers
 {
+    [Route("api/[controller]")]
     [ApiController]
-    [Route("api/vehicles")]
     public class VehicleController : ControllerBase
     {
         private readonly IVehicleService _vehicleService;

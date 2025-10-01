@@ -1,53 +1,34 @@
-﻿using Microsoft.AspNetCore.Authentication;
-using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Identity.Data;
-using Microsoft.AspNetCore.Mvc;
+﻿using Microsoft.AspNetCore.Mvc;
+using RescueRide.Application.Contracts.Services;
 using RescueRide.Application.DTOs.Authentication;
-using LoginRequest = RescueRide.Application.DTOs.Authentication.LoginRequest;
+using RescueRide.Core.Models;
 
 namespace RescueRide.API.Controllers
 {
+    [Route("api/[controller]")]
     [ApiController]
-    [Route("api/auth")]
+
     public class AuthController : ControllerBase
     {
-        private readonly Application.Services.IAuthenticationService _authenticationService;
+        private readonly Application.Contracts.Services.IAuthenticationService _authenticationService;
 
-        public AuthController(Application.Services.IAuthenticationService authenticationService)
+        public AuthController(Application.Contracts.Services.IAuthenticationService authenticationService)
         {
             _authenticationService = authenticationService;
         }
 
-        [HttpPost("login")]
-        public async Task<IActionResult> Login([FromBody] LoginRequest request)
+        [HttpPost("send-otp")]
+        public async Task<IActionResult> SendOtp([FromBody] SendOtpDto request)
         {
-            var response = await _authenticationService.Authenticate(request.Email, request.Password);
-            if (response.ErrorMessage != null)
-            {
-                return Unauthorized(new { message = response.ErrorMessage });
-            }
-            return Ok(response);
+            var result =  await _authenticationService.SendOtp(request);
+            return Ok(result);
         }
 
-        [HttpPost("generate-otp")]
-        public IActionResult GenerateOtp([FromBody] string username)
+        [HttpPost("verify-otp")]
+        public async Task<IActionResult> VerifyOtp([FromBody] VerifyOtpDto request)
         {
-            _authenticationService.GenerateOtp(username);
-            return Ok("OTP sent successfully");
-        }
-
-        [HttpPost("validate-otp")]
-        public async Task<IActionResult> ValidateOtp([FromBody] string idToken)
-        {
-            bool isValid = await _authenticationService.ValidateOtp(idToken);
-            if (isValid)
-            {
-                return Ok(new { message = "OTP is valid." });
-            }
-            else
-            {
-                return BadRequest(new { message = "Invalid OTP." });
-            }
+            var result = await _authenticationService.VerifyOtp(request);
+            return Ok(new { message = "Login successful", result });
         }
     }
 }

@@ -1,5 +1,5 @@
 ﻿using Microsoft.AspNetCore.SignalR;
-using RescueRide.API.Controllers;
+using RescueRide.Core.Models;
 
 namespace RescueRide.API.SignalR
 {

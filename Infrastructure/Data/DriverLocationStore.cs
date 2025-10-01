@@ -1,4 +1,4 @@
-﻿using RescueRide.API.Controllers;
+﻿using RescueRide.Core.Models;
 
 namespace RescueRide.Infrastructure.Data
 {

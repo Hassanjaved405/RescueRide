@@ -1,11 +1,11 @@
 ﻿using Microsoft.AspNetCore.Mvc;
-using RescueRide.Application.Services;
+using RescueRide.Application.Contracts.Services;
 using RescueRide.Core.Models;
 
 namespace RescueRide.API.Controllers
 {
+    [Route("api/[controller]")]
     [ApiController]
-    [Route("api/users")]
     public class UserController : ControllerBase
     {
         private readonly IUserService _userService;
@@ -15,22 +15,18 @@ namespace RescueRide.API.Controllers
             _userService = userService;
         }
 
-        [HttpPost("register")]
-        public async Task<IActionResult> Register([FromBody] User user)
+        [HttpPost("registerUser")]
+        public async Task<IActionResult> RegisterUser([FromBody] User user)
         {
+            if (string.IsNullOrEmpty(user.Name) || string.IsNullOrEmpty(user.Phone) || string.IsNullOrEmpty(user.Email))
+                return BadRequest("Missing required fields");
             await _userService.RegisterUserAsync(user);
-            return Ok("User registered successfully.");
-        }
 
-        [HttpPost("login")]
-        public async Task<IActionResult> Login(string email, string password)
-        {
-            var user = await _userService.AuthenticateUserAsync(email, password);
-            return Ok(user);
+            return Ok(new { message = "User registered successfully", user });
         }
 
         [HttpGet("{id}")]
-        public async Task<IActionResult> GetUserById(int id)
+        public async Task<IActionResult> GetUserById(string id)
         {
             var user = await _userService.GetUserByIdAsync(id);
             return Ok(user);

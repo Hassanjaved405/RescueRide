@@ -1,11 +1,11 @@
 ﻿using Microsoft.AspNetCore.Mvc;
-using RescueRide.Application.Services;
+using RescueRide.Application.Contracts.Services;
 using RescueRide.Core.Models;
 
 namespace RescueRide.API.Controllers
 {
+    [Route("api/[controller]")]
     [ApiController]
-    [Route("api/services")]
     public class ServiceController : ControllerBase
     {
         private readonly IServiceService _serviceService;
@@ -23,14 +23,14 @@ namespace RescueRide.API.Controllers
         }
 
         [HttpPut("{id}/status")]
-        public async Task<IActionResult> UpdateServiceStatus(int id, [FromBody] string status)
+        public async Task<IActionResult> UpdateServiceStatus(string id, [FromBody] string status)
         {
             await _serviceService.UpdateServiceStatusAsync(id, status);
             return Ok("Service status updated.");
         }
 
         [HttpDelete("{id}")]
-        public async Task<IActionResult> CancelService(int id)
+        public async Task<IActionResult> CancelService(string id)
         {
             await _serviceService.CancelServiceAsync(id);
             return Ok("Service cancelled.");

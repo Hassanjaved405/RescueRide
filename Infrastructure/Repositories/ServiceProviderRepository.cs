@@ -1,57 +1,72 @@
 ﻿using Microsoft.EntityFrameworkCore;
+using MongoDB.Bson;
+using MongoDB.Driver;
+using RescueRide.Application.Contracts.Repositories;
 using RescueRide.Application.DTOs.DriversDTOs;
 using RescueRide.Core.Models;
 using RescueRide.Infrastructure.Data;
+using RescueRide.Infrastructure.Data.MongoDb;
 
 namespace RescueRide.Infrastructure.Repositories
 {
-    public class ServiceProviderRepository : IServiceProviderRepository
+    public class DriverRepository : IDriverRepository
     {
-        private readonly AppDbContext _context;
+        private readonly IMongoCollection<Driver> _driversCollection;
 
-        public ServiceProviderRepository(AppDbContext context)
+        public DriverRepository(MongoDbService mongoDbService)
         {
-            _context = context;
+            _driversCollection = mongoDbService.GetCollection<Driver>("Drivers");
         }
 
-        public async Task<IEnumerable<Drivers>> GetAllDriversAsync()
+        public async Task<IEnumerable<Driver>> GetAllDriversAsync()
         {
-            return await _context.Drivers.Where(d => d.IsAvailable).ToListAsync();
+            var filter = Builders<Driver>.Filter.Eq(d => d.IsAvailable, true);
+            return await _driversCollection.Find(filter).ToListAsync();
+        }
+
+        public async Task AddDriverAsync(Driver driver)
+        {
+            if (string.IsNullOrEmpty(driver.Id) || !ObjectId.TryParse(driver.Id, out _))
+            {
+                driver.Id = ObjectId.GenerateNewId().ToString();
+            }
+            await _driversCollection.InsertOneAsync(driver);
         }
         public async Task<List<DriversDTO>> GetNearbyDriversAsync(double latitude, double longitude, double radius)
         {
-            // Simple approximation using latitude/longitude within a bounding box
-            return await _context.Drivers
-                .Where(sp => sp.IsAvailable)
-                .Select(sp => new DriversDTO
+            var filter = Builders<Driver>.Filter.Eq(d => d.IsAvailable, true);
+            var drivers = await _driversCollection.Find(filter).ToListAsync();
+
+            var nearbyDrivers = drivers
+                .Where(driver => driver.Latitude.HasValue && driver.Longitude.HasValue)
+                .Select(driver => new DriversDTO
                 {
-                    Id = sp.Id,
-                    Name = sp.Name,
-                    Latitude = sp.Latitude,
-                    Longitude = sp.Longitude,
-                    Distance = CalculateDistance(latitude, longitude, sp.Latitude, sp.Longitude)
+                    Id = driver.Id,
+                    Name = driver.Name,
+                    Latitude = driver.Latitude.Value,
+                    Longitude = driver.Longitude.Value,
+                    Distance = CalculateDistance(latitude, longitude, driver.Latitude.Value, driver.Longitude.Value)
                 })
-                .Where(sp => sp.Distance <= radius)
-                .OrderBy(sp => sp.Distance)
-                .ToListAsync();
+                .Where(driver => driver.Distance <= radius)
+                .OrderBy(driver => driver.Distance)
+                .ToList();
+
+            return nearbyDrivers;
         }
 
-        public async Task<Drivers> GetDriversByIdAsync(int id)
+        public async Task<Driver> GetDriversByIdAsync(string id)
         {
-            return await _context.Drivers.FindAsync(id);
+            var filter = Builders<Driver>.Filter.Eq(d => d.Id, id);
+            return await _driversCollection.Find(filter).FirstOrDefaultAsync();
         }
 
-        public async Task UpdateAvailabilityAsync(int serviceProviderId, bool isAvailable)
+        public async Task UpdateAvailabilityAsync(string serviceProviderId, bool isAvailable)
         {
-            var provider = await _context.Drivers.FindAsync(serviceProviderId);
-            if (provider != null)
-            {
-                provider.IsAvailable = isAvailable;
-                await _context.SaveChangesAsync();
-            }
+            var filter = Builders<Driver>.Filter.Eq(d => d.Id, serviceProviderId);
+            var update = Builders<Driver>.Update.Set(d => d.IsAvailable, isAvailable);
+            await _driversCollection.UpdateOneAsync(filter, update);
         }
 
-        // Simple distance calculation (replace with geospatial functions for accuracy)
         private double CalculateDistance(double lat1, double lon1, double lat2, double lon2)
         {
             var earthRadiusKm = 6371;
@@ -65,7 +80,6 @@ namespace RescueRide.Infrastructure.Repositories
             var c = 2 * Math.Atan2(Math.Sqrt(a), Math.Sqrt(1 - a));
             return earthRadiusKm * c;
         }
-
         private double DegreesToRadians(double degrees) => degrees * Math.PI / 180;
     }
 
